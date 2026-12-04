@@ -29,9 +29,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release download "${RELEASE_TAG:-source-v3}" --repo "$GITHUB_REPOSITORY" --pattern 'Starling-redesigned-v3-source.zip' --dir "$RUNNER_TEMP"
-          mv "$RUNNER_TEMP/Starling-redesigned-v3-source.zip" "$RUNNER_TEMP/starling-source.zip"
-          echo "3e1f2a8340e7900eea0fed2f5fb939838fa031903bc9c3a856fc3620b3df6d36  $RUNNER_TEMP/starling-source.zip" | sha256sum --check
+          gh release download "${RELEASE_TAG:-source-v4}" --repo "$GITHUB_REPOSITORY" --pattern 'Starling-redesigned-v4-source.zip' --dir "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Starling-redesigned-v4-source.zip" "$RUNNER_TEMP/starling-source.zip"
+          echo "ccb9965fc53c491ef06124c630e1aaefc378592ef7e163675e5040423c8d6be8  $RUNNER_TEMP/starling-source.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/starling-source.zip" -d "$RUNNER_TEMP/starling-source"
           echo "STARLING_SOURCE=$RUNNER_TEMP/starling-source/Starling-Sunrise-USS" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
