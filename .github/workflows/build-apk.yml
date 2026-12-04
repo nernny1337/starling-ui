@@ -1,0 +1,65 @@
+name: Build APK
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CARGO_BUILD_JOBS: '2'
+      SUNRISE_GAME_BUILD_ID: ${{ github.sha }}
+      SUNRISE_ANDROID_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore and verify the redesigned source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download "${RELEASE_TAG:-source-v1}" --repo "$GITHUB_REPOSITORY" --pattern 'Starling-redesigned-source.zip' --dir "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Starling-redesigned-source.zip" "$RUNNER_TEMP/starling-source.zip"
+          echo "6e5c44e175690f3faaadce3abb11f47c7f15a56974a2f2112179915995c8ac8a  $RUNNER_TEMP/starling-source.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/starling-source.zip" -d "$RUNNER_TEMP/starling-source"
+          echo "STARLING_SOURCE=$RUNNER_TEMP/starling-source/Starling-Sunrise-USS" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android tools
+        shell: bash
+        run: |
+          sdkmanager --install 'build-tools;35.0.0' 'platforms;android-36' 'ndk;28.2.13676358'
+      - name: Install the pinned Rust toolchain
+        working-directory: ${{ env.STARLING_SOURCE }}
+        shell: bash
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+      - name: Build ARM64 APK
+        working-directory: ${{ env.STARLING_SOURCE }}
+        shell: bash
+        run: python packaging/android/build_apk.py --abi arm64-v8a --profile quick --preview
+      - name: Downloadable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Starling-UI-APK-arm64
+          path: ${{ env.STARLING_SOURCE }}/target/android/starling-*.apk
+          if-no-files-found: error
+          retention-days: 14
